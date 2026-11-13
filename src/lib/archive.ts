@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { listEntries } from '@/store.js';
 
-export type Entry = { k: string; u: string; t: string; c: number; r: 'a' | 'm' };
+export type Entry = { k: string; u: string; t: string; c: number; r: 'a' | 'm'; w?: number };
 export type Settings = { days: number; max: number; staleDays: number; windowClose: boolean; diag: boolean };
 export type DiagEvent = { c: number; age: number; act: boolean; win: boolean; r: 'a' | 'm' | '-' };
 
@@ -20,10 +20,42 @@ export function host(url: string) {
 export const faviconUrl = (url: string) =>
   `${chrome.runtime.getURL('/_favicon/')}?pageUrl=${encodeURIComponent(url)}&size=32`;
 
-// Reopen entries as tabs and take them out of the archive.
+// Reopen entries as tabs and take them out of the archive. Each tab goes back
+// to the window it was closed from if that window is still open; otherwise it
+// opens in the current window.
 export async function restore(entries: Entry[], active: boolean) {
-  for (const e of entries) await chrome.tabs.create({ url: e.u, active });
+  const open = new Set((await chrome.windows.getAll()).map((w) => w.id));
+  for (const e of entries) {
+    const windowId = e.w != null && open.has(e.w) ? e.w : undefined;
+    await chrome.tabs.create({ url: e.u, active, windowId });
+    if (active && windowId != null) await chrome.windows.update(windowId, { focused: true });
+  }
   await local.remove(entries.map((e) => e.k));
+}
+
+const TAB_KEYS = new Set(
+  'active audible autoDiscardable discarded favIconUrl frozen groupId height highlighted id incognito index lastAccessed mutedInfo openerTabId pendingUrl pinned selected sessionId splitViewId status title url width windowId'.split(' '),
+);
+const WINDOW_KEYS = new Set('alwaysOnTop focused height id incognito left sessionId state tabs top type width'.split(' '));
+
+const extras = (obj: object, known: Set<string>) => {
+  const rest = Object.fromEntries(Object.entries(obj).filter(([key]) => !known.has(key)));
+  return Object.keys(rest).length ? `  extra ${JSON.stringify(rest)}` : '';
+};
+
+// What the browser tells extensions about each open window and tab. Used to
+// find out whether anything identifies a profile or space.
+export async function openTabsReport() {
+  const lines: string[] = [];
+  for (const win of await chrome.windows.getAll({ populate: true })) {
+    lines.push(`window ${win.id}  ${win.type}${win.focused ? '  focused' : ''}${extras(win, WINDOW_KEYS)}`);
+    for (const tab of win.tabs ?? []) {
+      lines.push(
+        `  tab ${tab.id}  index ${tab.index}  group ${tab.groupId}${tab.pinned ? '  pinned' : ''}${tab.active ? '  active' : ''}  ${host(tab.url ?? '')}${extras(tab, TAB_KEYS)}`,
+      );
+    }
+  }
+  return lines.join('\n');
 }
 
 export const plural = (n: number, word: string) => `${n.toLocaleString()} ${word}${n === 1 ? '' : 's'}`;

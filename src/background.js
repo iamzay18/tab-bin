@@ -112,7 +112,7 @@ chrome.tabs.onRemoved.addListener((tabId, { windowId, isWindowClosing }) => {
     }
     if (!keep) return;
 
-    await addEntry(local, { u: tab.u, t: tab.t, c: now, r: reason });
+    await addEntry(local, { u: tab.u, t: tab.t, c: now, r: reason, w: isWindowClosing ? undefined : windowId });
     const n = (state.n ?? 0) + 1;
     await session.set({ n });
     if (n % PRUNE_EVERY === 0) await prune(local, settings, now);

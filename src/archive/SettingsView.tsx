@@ -23,7 +23,7 @@ import {
 } from '@/components/ui/field';
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from '@/components/ui/input-group';
 import { Switch } from '@/components/ui/switch';
-import { local, plural, type DiagEvent, type Settings } from '@/lib/archive';
+import { local, openTabsReport, plural, type DiagEvent, type Settings } from '@/lib/archive';
 import { clearEntries, exportData, getSettings, importEntries, prune, saveSettings } from '@/store.js';
 
 type NumberKey = 'days' | 'max' | 'staleDays';
@@ -42,6 +42,7 @@ export function SettingsView({ count, version }: { count: number; version: numbe
   const [bytes, setBytes] = useState(0);
   const [diag, setDiag] = useState<DiagEvent[]>([]);
   const [confirming, setConfirming] = useState(false);
+  const [report, setReport] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
 
   // `version` changes whenever local storage does, so this stays current.
@@ -202,6 +203,25 @@ export function SettingsView({ count, version }: { count: number; version: numbe
                       .join('\n')
                   : 'No close events recorded yet.'}
               </pre>
+            )}
+            {settings.diag && (
+              <Field>
+                <FieldContent>
+                  <FieldLabel>Open tabs report</FieldLabel>
+                  <FieldDescription>
+                    Lists what the browser reports for each open window and tab (site names only), to check whether profiles
+                    can be told apart. Nothing is saved.
+                  </FieldDescription>
+                </FieldContent>
+                <div>
+                  <Button variant="outline" onClick={async () => setReport(await openTabsReport())}>
+                    {report ? 'Refresh report' : 'Show report'}
+                  </Button>
+                </div>
+                {report && (
+                  <pre className="max-h-80 overflow-auto rounded-lg bg-muted p-3 font-mono text-xs leading-relaxed">{report}</pre>
+                )}
+              </Field>
             )}
           </FieldGroup>
         </FieldSet>

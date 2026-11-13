@@ -48,6 +48,7 @@ test('a long-idle background tab is archived as auto-closed', async () => {
   const entry = (await byUrl())['https://stale.test/'];
   assert.equal(entry.r, 'a');
   assert.equal(entry.t, 'Stale');
+  assert.equal(entry.w, 1, 'remembers the window it was closed from');
 });
 
 test('a recently used background tab is archived as closed by the user', async () => {
@@ -75,7 +76,9 @@ test('tabs closed with their window are skipped unless the setting is on', async
   chrome.tabs.onUpdated.fire(7, { url: 'https://win.test/' }, { id: 7, url: 'https://win.test/', title: 'Win' });
   close(7, 3, true);
   await settle();
-  assert.equal((await byUrl())['https://win.test/'].r, 'm');
+  const closedWithWindow = (await byUrl())['https://win.test/'];
+  assert.equal(closedWithWindow.r, 'm');
+  assert.ok(!('w' in closedWithWindow), 'a closed window is not a restore target');
 });
 
 test('navigation updates what gets archived, and switching away keeps a tab fresh', async () => {

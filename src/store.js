@@ -2,7 +2,7 @@
 // the extension, an in-memory fake in tests). Nothing here touches the network.
 //
 // Layout in storage.local:
-//   e:<hash of url> -> { u: url, t: title, c: closedAt ms, r: 'a' | 'm' }
+//   e:<hash of url> -> { u: url, t: title, c: closedAt ms, r: 'a' | 'm', w?: window id }
 //   settings        -> partial overrides of DEFAULTS
 //   diag            -> last few close events, only while diagnostics is on
 //
@@ -54,9 +54,13 @@ export async function saveSettings(area, patch) {
   return settings;
 }
 
-export async function addEntry(area, { u, t, c, r }) {
+export async function addEntry(area, { u, t, c, r, w }) {
   const key = PREFIX + hash(u);
-  await area.set({ [key]: { u, t: (t || '').slice(0, 200), c, r } });
+  const entry = { u, t: (t || '').slice(0, 200), c, r };
+  // Window the tab was closed from, so restore can put it back there.
+  // Window ids only last until the browser quits.
+  if (w != null) entry.w = w;
+  await area.set({ [key]: entry });
   return key;
 }
 

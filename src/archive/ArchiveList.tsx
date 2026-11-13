@@ -1,5 +1,5 @@
-import { ArchiveIcon, SearchXIcon } from 'lucide-react';
-import { useEffect, useMemo, useState, type MouseEvent } from 'react';
+import { ArchiveIcon, HandIcon, SearchXIcon, TimerResetIcon, Trash2Icon, Undo2Icon } from 'lucide-react';
+import { useEffect, useMemo, useState, type MouseEvent, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import type { View } from '@/archive/App';
 import { Favicon } from '@/components/favicon';
@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from '@/components/ui/item';
 import { local, plural, restore, type Entry } from '@/lib/archive';
 
@@ -41,6 +42,28 @@ type RowProps = {
   selected: boolean;
   onSelect: (key: string, on: boolean) => void;
 };
+
+// Icon-only row action; the label is the accessible name and the tooltip.
+function RowAction({ label, destructive, onClick, children }: { label: string; destructive?: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={label}
+            onClick={onClick}
+            className={destructive ? 'text-destructive hover:bg-destructive/10 hover:text-destructive' : undefined}
+          />
+        }
+      >
+        {children}
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  );
+}
 
 function Row({ entry, showTag, selected, onSelect }: RowProps) {
   const title = entry.t || entry.u;
@@ -83,13 +106,16 @@ function Row({ entry, showTag, selected, onSelect }: RowProps) {
         </a>
       </ItemContent>
       <ItemActions className="shrink-0">
-        <div className="hidden gap-1 group-focus-within/row:flex group-hover/row:flex">
-          <Button variant="ghost" size="xs" onClick={move}>
-            {entry.r === 'a' ? 'Move to Closed by you' : 'Move to Auto-closed'}
-          </Button>
-          <Button variant="destructive" size="xs" onClick={() => remove([entry.k])}>
-            Delete
-          </Button>
+        <div className="hidden gap-0.5 group-focus-within/row:flex group-hover/row:flex">
+          <RowAction label="Restore tab" onClick={() => restore([entry], true)}>
+            <Undo2Icon />
+          </RowAction>
+          <RowAction label={entry.r === 'a' ? 'Move to Closed by you' : 'Move to Auto-closed'} onClick={move}>
+            {entry.r === 'a' ? <HandIcon /> : <TimerResetIcon />}
+          </RowAction>
+          <RowAction label="Delete" destructive onClick={() => remove([entry.k])}>
+            <Trash2Icon />
+          </RowAction>
         </div>
         {showTag && entry.r === 'a' && <Badge variant="outline">Auto</Badge>}
         <time dateTime={new Date(entry.c).toISOString()} className="w-16 text-right text-xs text-muted-foreground tabular-nums">

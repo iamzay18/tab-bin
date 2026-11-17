@@ -108,3 +108,28 @@ test('diagnostics records signals without URLs when enabled', async () => {
   assert.deepEqual(Object.keys(last).sort(), ['act', 'age', 'c', 'r', 'win']);
   assert.equal(last.r, 'm');
 });
+
+test('a tab that arrives with its URL and never loads is still archived', async () => {
+  // Session restore (and some browsers' unloaded tabs) create the tab with its
+  // URL and title already set, and no onUpdated follows until it is viewed.
+  chrome.tabs.onCreated.fire({
+    id: 9,
+    windowId: 1,
+    url: 'https://restored.test/',
+    title: 'Restored',
+    lastAccessed: now - 9 * DAY,
+  });
+  close(9);
+  await settle();
+  const entry = (await byUrl())['https://restored.test/'];
+  assert.ok(entry, 'restored tab was not archived');
+  assert.equal(entry.r, 'a');
+  assert.equal(entry.t, 'Restored');
+});
+
+test('a tab created with only a pending URL is archived', async () => {
+  chrome.tabs.onCreated.fire({ id: 10, windowId: 1, url: '', pendingUrl: 'https://pending.test/', title: '' });
+  close(10);
+  await settle();
+  assert.ok((await byUrl())['https://pending.test/'], 'pending-URL tab was not archived');
+});

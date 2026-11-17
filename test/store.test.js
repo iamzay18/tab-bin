@@ -5,11 +5,15 @@ import {
   archivable,
   classify,
   exportData,
+  forgetSeen,
   getSettings,
   importEntries,
+  lastSeen,
   listEntries,
+  markSeen,
   prunable,
   prune,
+  pruneSeen,
 } from '../src/store.js';
 import { memArea } from './helpers.js';
 
@@ -92,4 +96,21 @@ test('export then import round-trips, skipping bad rows and older duplicates', a
     [['Newer A', 'm'], ['B', 'm']],
   );
   assert.equal(await importEntries(target, { nope: true }), 0);
+});
+
+test('last-viewed times are saved by URL hash and pruned to open tabs', async () => {
+  const area = memArea();
+  await markSeen(area, ['https://a.test/', 'https://b.test/', 'chrome://newtab/'], 1000);
+  assert.deepEqual(await lastSeen(area, ['https://a.test/', 'https://c.test/']), { 'https://a.test/': 1000 });
+  assert.ok(!JSON.stringify(area.data).includes('a.test'), 'URLs are not stored in plain text');
+  assert.equal(Object.keys(area.data).length, 2, 'browser pages are not tracked');
+
+  await forgetSeen(area, 'https://a.test/');
+  assert.deepEqual(await lastSeen(area, ['https://a.test/']), {});
+
+  await markSeen(area, ['https://a.test/'], 2000);
+  await addEntry(area, { u: 'https://b.test/', t: 'B', c: 1, r: 'm' });
+  assert.equal(await pruneSeen(area, ['https://a.test/']), 1);
+  assert.deepEqual(await lastSeen(area, ['https://a.test/', 'https://b.test/']), { 'https://a.test/': 2000 });
+  assert.equal((await listEntries(area)).length, 1, 'archive entries are untouched');
 });

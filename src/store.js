@@ -5,11 +5,13 @@
 //   e:<hash of url> -> { u: url, t: title, c: closedAt ms, r: 'a' | 'm', w?: window id }
 //   settings        -> partial overrides of DEFAULTS
 //   diag            -> last few close events, only while diagnostics is on
+//   s:<hash of url> -> last time a tab with that URL was looked at (ms)
 //
 // One key per entry keeps each close to a single small write, and keying by URL
 // hash means closing the same page twice updates the entry instead of adding one.
 
 const PREFIX = 'e:';
+const SEEN = 's:';
 const DAY = 86_400_000;
 const DIAG_MAX = 50;
 
@@ -117,4 +119,42 @@ export async function addDiag(area, event) {
   const { diag = [] } = await area.get('diag');
   diag.unshift(event);
   await area.set({ diag: diag.slice(0, DIAG_MAX) });
+}
+
+// Last-viewed times, kept so idle time survives a browser restart. Tab ids and
+// the browser's own lastAccessed both reset when tabs are restored, so a tab
+// last looked at a week ago would otherwise look fresh after a restart.
+// Only a hash of the URL is stored, and only for tabs that are still open.
+const seenKey = (url) => SEEN + hash(url);
+
+export const markSeen = (area, urls, at) => saveSeen(area, Object.fromEntries(urls.map((u) => [u, at])));
+
+// times: { [url]: last-viewed ms }
+export async function saveSeen(area, times) {
+  const items = {};
+  for (const u in times) if (archivable(u)) items[seenKey(u)] = times[u];
+  if (Object.keys(items).length) await area.set(items);
+}
+
+// Last-viewed time per URL, for the URLs that have one.
+export async function lastSeen(area, urls) {
+  const keys = urls.filter(archivable).map(seenKey);
+  if (!keys.length) return {};
+  const found = await area.get(keys);
+  const out = {};
+  for (const u of urls) if (found[seenKey(u)] != null) out[u] = found[seenKey(u)];
+  return out;
+}
+
+export async function forgetSeen(area, url) {
+  if (archivable(url)) await area.remove(seenKey(url));
+}
+
+// Drop last-viewed times for URLs that are no longer open in any tab.
+export async function pruneSeen(area, openUrls) {
+  const keep = new Set(openUrls.filter(archivable).map(seenKey));
+  const all = await area.get(null);
+  const keys = Object.keys(all).filter((k) => k.startsWith(SEEN) && !keep.has(k));
+  if (keys.length) await area.remove(keys);
+  return keys.length;
 }

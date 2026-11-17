@@ -35,7 +35,7 @@ function formatIdle(minutes: number) {
   return `${minutes} min`;
 }
 
-const RESULT = { a: 'auto-closed', m: 'closed by you', '-': 'not archived' };
+const RESULT = { a: 'auto-closed', m: 'closed by you', '-': 'not archived', '?': 'not archived (URL unknown)' };
 
 export function SettingsView({ count, version }: { count: number; version: number }) {
   const [settings, setSettings] = useState<Settings | null>(null);

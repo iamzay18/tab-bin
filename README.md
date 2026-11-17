@@ -33,7 +33,7 @@ Tab Bin is designed so your browsing data never leaves your device.
 
 - **No network requests.** The extension's content security policy sets `connect-src 'none'`, so the browser itself blocks any connection.
 - **Local storage only.** Data is kept in `chrome.storage.local` and is never synced.
-- **Minimal data.** Per closed tab it stores the URL, title, time closed, the auto/manual flag and the ID of the window it was in. No page content, cookies or history.
+- **Minimal data.** Per closed tab it stores the URL, title, time closed, the auto/manual flag and the ID of the window it was in. For tabs that are still open it stores only a hash of the URL and when you last looked at it, and deletes that when the tab closes. No page content, cookies or history.
 - **Private windows are never recorded.**
 - **Three permissions:** `tabs` (read the URL and title of open tabs), `storage`, and `favicon` (show site icons from the browser's own local cache).
 - **No analytics, accounts or remote code.**
@@ -58,6 +58,11 @@ closes. Because the browser only reports a tab's ID when it closes, the worker
 keeps the URL, title and last-viewed time of each open tab in session memory
 and writes one small record to local storage on close. It sleeps the rest of
 the time.
+
+The browser reports restored tabs as just viewed after a restart, so the
+last-viewed time of each open tab is also saved to local storage, keyed by a
+hash of its URL. That way a tab you haven't looked at in a week still counts as
+idle for a week after you restart the browser.
 
 ### Auto-closed or closed by you
 

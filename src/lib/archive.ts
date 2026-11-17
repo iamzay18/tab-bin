@@ -4,7 +4,7 @@ import { listEntries } from '@/store.js';
 
 export type Entry = { k: string; u: string; t: string; c: number; r: 'a' | 'm'; w?: number };
 export type Settings = { days: number; max: number; staleDays: number; windowClose: boolean; diag: boolean };
-export type DiagEvent = { c: number; age: number; act: boolean; win: boolean; r: 'a' | 'm' | '-' };
+export type DiagEvent = { c: number; age: number; act: boolean; win: boolean; r: 'a' | 'm' | '-' | '?' };
 
 export const local = chrome.storage.local;
 
@@ -72,8 +72,9 @@ export function useArchive() {
       setEntries((await listEntries(local)) as Entry[]);
       setVersion((v) => v + 1);
     };
-    const onChanged = (_changes: unknown, area: string) => {
-      if (area !== 'local') return;
+    const onChanged = (changes: Record<string, unknown>, area: string) => {
+      // Last-viewed times (s:) change on every tab switch and aren't shown here.
+      if (area !== 'local' || Object.keys(changes).every((k) => k.startsWith('s:'))) return;
       clearTimeout(timer);
       timer = setTimeout(load, 50);
     };
